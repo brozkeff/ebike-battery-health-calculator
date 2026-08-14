@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Offline, zero-dependency e-bike battery ride-telemetry analyzer.">
+<meta name="license" content="EUPL-1.2">
+<title>E-bike Battery Ride Telemetry Analyzer</title>
+<!--
+SPDX-License-Identifier: EUPL-1.2
+Copyright (c) 2026 Martin "brozkeff" Malec.
+
+This file is licensed under the European Union Public Licence (EUPL), version 1.2.
+It is intentionally self-contained: no CDN, external JavaScript, CSS, fonts,
+analytics, cookies, network requests, or build step are required.
+-->
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #f5f7fa;
+  --panel: #ffffff;
+  --text: #17202a;
+  --muted: #59636e;
+  --line: #cbd3da;
+  --accent: #155fa0;
+  --accent2: #2a7a4b;
+  --warn: #a43b32;
+  --warnbg: #fff0ee;
+  --guess: #b33939;
+  --guessbg: #fff5f5;
+  --goodbg: #eef7f1;
+  --codebg: #f0f2f4;
+  --shadow: 0 1px 4px rgba(0,0,0,.08);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11151a;
+    --panel: #1a2027;
+    --text: #e9edf1;
+    --muted: #aeb8c2;
+    --line: #3a4652;
+    --accent: #72b7f2;
+    --accent2: #70c78e;
+    --warn: #ff8e85;
+    --warnbg: #351f20;
+    --guess: #ff8e85;
+    --guessbg: #301f20;
+    --goodbg: #183125;
+    --codebg: #10151b;
+    --shadow: none;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 15px/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+main { max-width: 1280px; margin: 0 auto; padding: 20px; }
+header {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end;
+  gap: 12px; margin-bottom: 16px;
+}
+h1 { font-size: clamp(1.55rem, 3vw, 2.25rem); margin: 0; }
+h2 { margin: 0 0 10px; font-size: 1.2rem; }
+h3 { margin: 14px 0 7px; font-size: 1rem; }
+p { margin: 7px 0; }
+small, .muted { color: var(--muted); }
+a { color: var(--accent); }
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 15px;
+  box-shadow: var(--shadow);
+  margin-bottom: 14px;
+}
+.grid { display: grid; gap: 12px; }
+.grid.two { grid-template-columns: repeat(2, minmax(0,1fr)); }
+.grid.three { grid-template-columns: repeat(3, minmax(0,1fr)); }
+.grid.four { grid-template-columns: repeat(4, minmax(0,1fr)); }
+@media (max-width: 880px) {
+  .grid.two, .grid.three, .grid.four { grid-template-columns: 1fr; }
+}
+label { display: grid; gap: 4px; font-weight: 600; }
+input, select, textarea, button {
+  font: inherit;
+  color: inherit;
+}
+input, select, textarea {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px 9px;
+}
+textarea {
+  width: 100%;
+  min-height: 310px;
+  resize: vertical;
+  font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  tab-size: 4;
+}
+button {
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px 12px;
+  background: var(--panel);
+  cursor: pointer;
+  font-weight: 650;
+}
+button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+button:hover { filter: brightness(.96); }
+.buttonbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.cards { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 9px; }
+@media (max-width: 980px) { .cards { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 520px) { .cards { grid-template-columns: 1fr; } }
+.card {
+  border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+  background: color-mix(in srgb, var(--panel) 94%, var(--accent) 6%);
+}
+.card .value { font-size: 1.35rem; font-weight: 750; }
+.callout {
+  border-left: 4px solid var(--accent);
+  padding: 9px 11px;
+  background: color-mix(in srgb, var(--panel) 92%, var(--accent) 8%);
+  margin: 10px 0;
+}
+.warning {
+  border-left-color: var(--warn);
+  background: var(--warnbg);
+}
+.guess {
+  border-left-color: var(--guess);
+  background: var(--guessbg);
+}
+.good {
+  border-left-color: var(--accent2);
+  background: var(--goodbg);
+}
+code, pre {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--codebg);
+}
+code { padding: .1em .3em; border-radius: 4px; }
+pre { overflow: auto; padding: 10px; border-radius: 7px; border: 1px solid var(--line); }
+.chart {
+  width: 100%;
+  min-height: 380px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--panel);
+}
+.chart svg { display: block; width: 100%; height: auto; }
+.chart-tools { display:flex; justify-content:flex-end; margin-top:6px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th, td { border-bottom: 1px solid var(--line); padding: 6px 7px; text-align: right; }
+th { text-align: right; background: color-mix(in srgb, var(--panel) 90%, var(--accent) 10%); position: sticky; top: 0; }
+th:first-child, td:first-child { text-align: left; }
+.tablewrap { overflow: auto; max-height: 440px; border: 1px solid var(--line); border-radius: 7px; }
+.badge {
+  display: inline-block; padding: 2px 6px; border-radius: 999px;
+  border: 1px solid var(--line); font-size: 12px; font-weight: 700;
+}
+.badge.guess { color: var(--guess); background: var(--guessbg); }
+details { margin: 7px 0; }
+summary { cursor: pointer; font-weight: 650; }
+footer {
+  color: var(--muted); font-size: 12px; padding: 12px 0 30px;
+}
+.kv { display:grid; grid-template-columns:max-content 1fr; gap:5px 12px; }
+.kv dt { font-weight:700; }
+.kv dd { margin:0; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div>
+    <h1>E-bike Battery Ride Telemetry Analyzer</h1>
+    <div class="muted">Offline • zero dependencies • transparent calculations • GitHub Pages ready</div>
+  </div>
+  <div class="muted">EUPL-1.2</div>
+</header>
+
+<section class="panel">
+  <h2>1. Battery and model settings</h2>
+  <div class="grid four">
+    <label>Nominal pack voltage (V)
+      <input id="nominalVoltage" type="number" step="0.1" value="36">
+    </label>
+    <label>Full-charge voltage (V)
+      <input id="fullVoltage" type="number" step="0.1" value="42">
+    </label>
+    <label>Series cell groups
+      <input id="seriesCells" type="number" step="1" value="10">
+    </label>
+    <label>Nominal capacity (Wh)
+      <input id="capacityWh" type="number" step="1" value="378">
+    </label>
+    <label>Nominal capacity (Ah)
+      <input id="capacityAh" type="number" step="0.1" value="10.5">
+    </label>
+    <label>Rated electrical-power reference (W)
+      <input id="ratedPower" type="number" step="1" value="250">
+    </label>
+    <label>Max-current reference (A)
+      <input id="maxCurrent" type="number" step="0.1" value="6.94">
+    </label>
+    <label>Third input column means
+      <select id="loadMode">
+        <option value="auto">Auto from header; otherwise % rated power</option>
+        <option value="percentPower">% of rated power</option>
+        <option value="watts">Watts</option>
+        <option value="amps">Amps</option>
+        <option value="percentCurrent">% of max current</option>
+      </select>
+    </label>
+    <label>Robust V₀ model degree
+      <select id="polyDegree">
+        <option>2</option><option>3</option><option selected>4</option><option>5</option>
+      </select>
+    </label>
+    <label>Exclude fresh-charge 100% from global R fit
+      <select id="exclude100">
+        <option value="yes" selected>Yes</option>
+        <option value="no">No</option>
+      </select>
+    </label>
+    <label>Forecast V₀ at displayed 0% (V) <span class="badge guess">GUESS</span>
+      <input id="forecastEmptyV" type="number" step="0.1" value="32.0">
+    </label>
+    <label>Empty-pack R multiplier <span class="badge guess">GUESS</span>
+      <input id="emptyRMultiplier" type="number" step="0.05" value="1.50">
+    </label>
+    <label>Forecast curve exponent <span class="badge guess">GUESS</span>
+      <input id="forecastExponent" type="number" step="0.05" value="1.60">
+    </label>
+    <label>Reference low-voltage line (V)
+      <input id="cutoffVoltage" type="number" step="0.1" value="30.0">
+    </label>
+    <label>Lifetime distance (km, optional)
+      <input id="distanceKm" type="number" step="100" value="25000">
+    </label>
+    <label>Average battery use (Wh/km, optional)
+      <input id="whPerKm" type="number" step="0.01" value="10.58">
+    </label>
+    <label>Measured usable energy (Wh, optional)
+      <input id="measuredWh" type="number" step="1" placeholder="e.g. 278">
+    </label>
+    <label>Reported/known EFC (optional)
+      <input id="knownCycles" type="number" step="1" value="700">
+    </label>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>2. Paste telemetry</h2>
+  <p class="muted">
+    Accepted delimiters: comma, semicolon, tab, or whitespace. Inline <code># comments</code> are preserved.
+    Required columns are SoC, voltage, and one load/current/power column.
+  </p>
+  <textarea id="dataInput" spellcheck="false"></textarea>
+  <div class="buttonbar">
+    <button class="primary" id="analyzeBtn">Analyze</button>
+    <button id="exampleBtn">Load merged example dataset</button>
+    <button id="clearBtn">Clear</button>
+    <button id="downloadCsvBtn">Download processed CSV</button>
+    <button id="downloadJsonBtn">Download analysis JSON</button>
+  </div>
+  <div id="parseInfo" class="callout good" hidden></div>
+  <div id="errorBox" class="callout warning" hidden></div>
+</section>
+
+<section class="panel">
+  <h2>3. Core results</h2>
+  <div id="cards" class="cards"></div>
+  <div id="interpretation"></div>
+</section>
+
+<section class="panel">
+  <h2>4. Raw ride telemetry</h2>
+  <div id="chartRaw" class="chart"></div>
+  <div class="chart-tools"><button data-svg="chartRaw">Download SVG</button></div>
+</section>
+
+<section class="panel">
+  <h2>5. Same-SoC dynamic resistance</h2>
+  <div id="chartResistance" class="chart"></div>
+  <div class="chart-tools"><button data-svg="chartResistance">Download SVG</button></div>
+  <div id="localTable"></div>
+</section>
+
+<section class="panel">
+  <h2>6. Zero-current voltage model and rested observations</h2>
+  <div id="chartV0" class="chart"></div>
+  <div class="chart-tools"><button data-svg="chartV0">Download SVG</button></div>
+  <div class="callout">
+    <strong>Interpretation:</strong> ordinary <code>load=0</code> readings during a ride are quasi-rest observations, not guaranteed equilibrium OCV.
+    Rows with comments containing terms such as <code>overnight</code>, <code>morning</code>, <code>after</code>, <code>rest</code>, or <code>idle</code>
+    are highlighted as rest-tagged observations. Absolute true SoC still cannot be established without an independent energy/coulomb or validated OCV reference.
+  </div>
+</section>
+
+<section class="panel">
+  <h2>7. Terminal-voltage forecast</h2>
+  <div id="chartForecast" class="chart"></div>
+  <div class="chart-tools"><button data-svg="chartForecast">Download SVG</button></div>
+  <div class="callout guess">
+    <strong>GUESS region:</strong> everything below the lowest measured displayed SoC is extrapolation.
+    It is visually dashed and uses the configurable empty-pack voltage and resistance multiplier above.
+    It is not a measured BMS cutoff, cell limit, or calibrated SoC curve.
+  </div>
+  <div id="forecastTable"></div>
+</section>
+
+<section class="panel">
+  <h2>8. Model residuals and validation</h2>
+  <div id="chartResiduals" class="chart"></div>
+  <div class="chart-tools"><button data-svg="chartResiduals">Download SVG</button></div>
+  <div id="validation"></div>
+</section>
+
+<section class="panel">
+  <h2>9. Formulas and reproducibility</h2>
+  <p>The analyzer deliberately uses a transparent first-order Thevenin-style model rather than an opaque battery-health score.</p>
+
+  <h3>Input conversion</h3>
+  <pre>Percent of rated power:
+P = rated_power × load_percent / 100
+I = P / V_terminal
+
+Watts:
+P = third_column
+I = P / V_terminal
+
+Amps:
+I = third_column
+P = I × V_terminal
+
+Percent of max current:
+I = max_current × load_percent / 100
+P = I × V_terminal</pre>
+
+  <h3>Dynamic voltage model</h3>
+  <pre>V_terminal = V0(SoC) - R × I
+
+V0(SoC) = β0 + β1·x + β2·x² + ... + βd·xᵈ
+x = scaled SoC in approximately [-1, +1]
+
+The coefficients are fitted with Huber iteratively reweighted least squares (IRLS).
+The current coefficient is constrained only by the data:
+R = -βI</pre>
+
+  <h3>Exact-SoC local resistance</h3>
+  <pre>For repeated observations at exactly the same displayed SoC:
+V = a + b·I
+V0 = a
+R = -b
+
+R² = 1 - Σ(Vmeasured - Vpredicted)² / Σ(Vmeasured - mean(V))²</pre>
+
+  <h3>Constant-power terminal-voltage forecast</h3>
+  <pre>V = V0 - R·I
+P = V·I
+
+Therefore:
+V² - V0·V + R·P = 0
+
+Physical high-voltage root:
+V = (V0 + √(V0² - 4·R·P)) / 2</pre>
+
+  <h3>Below-range extrapolation <span class="badge guess">GUESS</span></h3>
+  <pre>t = (minimum_measured_SoC - SoC) / minimum_measured_SoC
+
+V0_guess = V0_at_boundary
+           - (V0_at_boundary - configured_empty_V) × t^exponent
+
+R_guess = R_measured × [1 + (empty_R_multiplier - 1) × t²]</pre>
+
+  <h3>Equivalent full cycles and capacity SoH</h3>
+  <pre>EFC ≈ distance_km × average_Wh_per_km / nominal_capacity_Wh
+
+If a full usable-energy measurement is provided:
+capacity_SoH = measured_usable_Wh / nominal_Wh × 100%</pre>
+
+  <details>
+    <summary>Numerical implementation notes</summary>
+    <p>
+      Weighted least squares is solved directly from <code>(XᵀWX)β = XᵀWy</code> using Gaussian elimination with partial pivoting.
+      Huber IRLS iteratively recomputes residual weights from a robust median-absolute-deviation scale estimate.
+      No server, network request, library, CDN, WebAssembly module, or browser storage is required.
+    </p>
+  </details>
+</section>
+
+<footer>
+<div><strong>Copyright:</strong> © 2026 Martin “brozkeff” Malec.</div>
+  <div><strong>License:</strong> European Union Public Licence 1.2 — <code>SPDX-License-Identifier: EUPL-1.2</code>.</div>
+  <div>This page is designed to work as a plain static <code>index.html</code> on GitHub Pages or directly from <code>file://</code>.</div>
+  <div>All calculations run locally in the browser. No telemetry is uploaded anywhere by this page.</div>
+</footer>
+</main>
+
+<script>
+"use strict";
+
+const EXAMPLE_DATA = "SoC V load\n100 41.4 0\n100 40.2 42\n100 39.4 75\n100 38.7 100\n100 41.7 0\n100 41.6 0\n100 41.5 0\n100 40.9 17\n100 40.4 37\n99 39.3 80\n98 40 28\n98 39.3 61\n98 38.5 100\n97 40.7 0\n97 38.5 96\n96 39.8 35\n96 39 70\n96 38.5 105\n94 38.8 71\n94 40.3 0\n94 39.6 30\n94 38.3 100\n94 38.3 95\n93 40.6 0\n92 38.2 105\n92 37.9 102\n91 40.5 0\n91 37.7 106\n91 40 0\n90 39 60\n90 38.4 94\n90 37.8 109\n89 39.8 16\n87 38.9 66\n87 40 0\n87 40.2 0\n86 39.2 43\n86 39.6 33\n85 39.8 0\n85 38.5 82\n83 40.4 0\n83 39.6 33\n82 38.7 66\n82 40.3 0\n82 39.9 0\n82 40.3 0\n81 37.8 99\n81 37.5 100\n80 39.6 0\n80 38.9 35\n79 38.4 50\n77 37.9 73\n77 36.2 125\n77 39.1 0\n76 37.4 98\n76 39.2 0\n76 37.8 70\n75 37.3 80\n75 36.9 100\n75 38.1 32\n75 39.1 0\n74 37.1 100\n73 37.8 55\n73 38.9 0\n73 36.8 90\n73 37.1 75\n72 38.1 42\n72 38.9 0\n71 37.4 87\n71 38.8 0\n71 38 46\n71 38.3 20\n70 37.3 75\n70 37.1 102\n69 37.2 76\n69 36.8 99\n68 38.5 0\n68 36.4 100\n67 37.9 36\n67 37.3 65\n67 36.3 101\n66 36.5 120\n66 37.1 66\n65 37.6 35\n65 38.4 0\n65 36.2 100\n65 36.7 55\n65 38 0\n63 38.5 0\n63 37.6 42\n63 36.5 70\n62 37.8 26\n61 37.5 32\n60 37.4 35\n60 37.8 0\n59 37.2 37\n59 36.8 60\n58 38.1 0\n58 37.5 28\n58 36.6 75\n57 36.4 70\n57 37.7 0\n56 37.7 0\n55 37.6 0\n55 36.8 40\n55 37.6 0\n54 35.9 75\n53 36.4 44\n53 35.4 100\n53 36.3 36\n52 36.1 50\n52 35.6 73\n51 35.4 95\n51 35.3 83\n50 35.1 106\n50 36.9 0\n50 36.3 40\n50 35.8 74\n50 34.9 106\n50 35.9 41\n49 36.9 0\n49 36.2 27\n49 34.7 120\n49 37 0\n48 36.3 41\n48 36.3 35\n48 35.8 54\n47 36.9 0\n47 36.4 32\n47 35.2 96\n46 35.4 70\n46 36.7 0\n46 35.5 53\n46 37 0\n45 35.8 30\n45 36.3 38\n45 36.1 30\n44 35.4 53\n44 34.7 92\n44 36 37\n44 35.8 46\n43 33.9 140\n43 36.3 0\n43 35.7 37\n43 35.6 49\n43 35.1 80\n42 35.3 48\n42 35.1 55\n42 34.5 99\n42 35.4 50\n41 34.2 99\n41 35.6 32\n41 35.8 19\n41 36.3 0\n40 33.5 140\n40 35.8 0\n40 35.1 50\n40 35.7 15\n40 36.1 0\n40 36.2 0\n40 35.5 32\n40 35.3 43\n39 35.1 49\n39 35.7 19\n39 34.9 65\n39 36.7 0\n38 34.4 90\n38 36 0\n38 35.2 35\n38 36.7 47\n38 34.7 88\n37 35.9 0\n36 34.6 89\n36 34.4 86\n35 35.7 0\n35 34 107\n35 35 30\n35 34.1 100\n34 35 36\n34 34.6 50\n33 35.5 0\n33 34.9 31\n33 34.7 38\n33 33.7 100\n32 33.8 98\n32 35.3 0\n32 35.1 16\n32 33.8 85\n31 34.9 20\n31 35.3 0\n31 33.7 79\n30 34.1 48\n29 35.1 0\n29 35.3 0\n29 34.6 37\n27 34.3 40\n26 35.3 0\n26 34.7 30\n26 34.8 0\n25 34.1 48\n25 34.3 33\n25 35 0\n25 34 46\n25 33.8 52\n24 34.4 32\n24 33.5 65\n24 34.8 0\n23 33.4 62\n23 33.7 53\n23 34.6 0\n23 34.8 0\n22 32.8 85\n22 34.5 0\n22 34.1 20\n22 33.8 36\n22 34.4 0\n21 32.2 119\n21 33.3 56\n20 33.2 49\n20 34.2 0\n19 33 50\n19 34.2 0\n19 32 104\n18 31.7 105\n18 33.9 0\n18 34.2 0\n18 34.3 0\n18 34.4 0\n18 33.9 21\n17 33 67\n17 32.8 57\n17 33.9 0\n17 32.6 65\n16 33.2 28\n16 33.9 0\n16 33.8 0\n";
+
+const $ = (id) => document.getElementById(id);
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+const finite = (x) => Number.isFinite(x);
+const fmt = (x, digits=2) => finite(x) ? Number(x).toFixed(digits) : "n/a";
+const median = (arr) => {
+  if (!arr.length) return NaN;
+  const a = [...arr].sort((x,y) => x-y);
+  const m = Math.floor(a.length/2);
+  return a.length % 2 ? a[m] : (a[m-1] + a[m]) / 2;
+};
+const quantile = (arr, q) => {
+  if (!arr.length) return NaN;
+  const a = [...arr].sort((x,y) => x-y);
+  const p = (a.length-1)*q, i = Math.floor(p), f = p-i;
+  return i+1 < a.length ? a[i]*(1-f)+a[i+1]*f : a[i];
+};
+const mean = (arr) => arr.reduce((a,b)=>a+b,0)/arr.length;
+const sum = (arr) => arr.reduce((a,b)=>a+b,0);
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"
+  }[c]));
+}
+
+function settings() {
+  const num = (id, fallback) => {
+    const v = Number($(id).value);
+    return finite(v) ? v : fallback;
+  };
+  return {
+    nominalVoltage: num("nominalVoltage", 36),
+    fullVoltage: num("fullVoltage", 42),
+    seriesCells: Math.max(1, Math.round(num("seriesCells", 10))),
+    capacityWh: num("capacityWh", 378),
+    capacityAh: num("capacityAh", 10.5),
+    ratedPower: num("ratedPower", 250),
+    maxCurrent: num("maxCurrent", 6.94),
+    loadMode: $("loadMode").value,
+    polyDegree: Math.max(2, Math.min(5, Math.round(num("polyDegree", 4)))),
+    exclude100: $("exclude100").value === "yes",
+    forecastEmptyV: num("forecastEmptyV", 32.0),
+    emptyRMultiplier: Math.max(1, num("emptyRMultiplier", 1.5)),
+    forecastExponent: Math.max(0.2, num("forecastExponent", 1.6)),
+    cutoffVoltage: num("cutoffVoltage", 30.0),
+    distanceKm: num("distanceKm", NaN),
+    whPerKm: num("whPerKm", NaN),
+    measuredWh: num("measuredWh", NaN),
+    knownCycles: num("knownCycles", NaN),
+  };
+}
+
+function splitLine(line) {
+  const commentPos = line.indexOf("#");
+  const comment = commentPos >= 0 ? line.slice(commentPos+1).trim() : "";
+  const body = (commentPos >= 0 ? line.slice(0,commentPos) : line).trim();
+  if (!body) return {parts:[], comment};
+  let parts;
+  if (body.includes("\t")) parts = body.split(/\t+/);
+  else if (body.includes(";")) parts = body.split(/\s*;\s*/);
+  else if (body.includes(",")) parts = body.split(/\s*,\s*/);
+  else parts = body.split(/\s+/);
+  return {parts: parts.filter(Boolean), comment};
+}
+
+function detectMode(header, requested) {
+  if (requested !== "auto") return requested;
+  const h = header.map(x => x.toLowerCase().replace(/[^a-z0-9%]/g,""));
+  const third = h[2] || "";
+  if (/^(w|watt|watts|powerw)$/.test(third) || third.includes("watt")) return "watts";
+  if (/^(a|amp|amps|currenta)$/.test(third) || third.includes("amp")) return "amps";
+  if (third.includes("current%") || third.includes("currentpct") || third.includes("percentcurrent")) return "percentCurrent";
+  if (third.includes("power%") || third.includes("powerpct") || third.includes("percentpower")) return "percentPower";
+  return "percentPower";
+}
+
+function parseData(text, cfg) {
+  const lines = text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if (!lines.length) throw new Error("No data supplied.");
+
+  let header = null;
+  let start = 0;
+  const first = splitLine(lines[0]).parts;
+  if (first.some(x => !finite(Number(x)))) {
+    header = first;
+    start = 1;
+  } else {
+    header = ["SoC","V","load"];
+  }
+  const mode = detectMode(header, cfg.loadMode);
+  const rows = [];
+
+  for (let i=start; i<lines.length; i++) {
+    const {parts, comment} = splitLine(lines[i]);
+    if (parts.length < 3) continue;
+    const soc = Number(parts[0]), voltage = Number(parts[1]), third = Number(parts[2]);
+    if (![soc,voltage,third].every(finite)) continue;
+
+    let power, current;
+    if (mode === "watts") {
+      power = third;
+      current = voltage !== 0 ? power/voltage : NaN;
+    } else if (mode === "amps") {
+      current = third;
+      power = current*voltage;
+    } else if (mode === "percentCurrent") {
+      current = cfg.maxCurrent*third/100;
+      power = current*voltage;
+    } else {
+      power = cfg.ratedPower*third/100;
+      current = voltage !== 0 ? power/voltage : NaN;
+    }
+
+    rows.push({
+      sourceLine: i+1,
+      soc, voltage, third,
+      loadMode: mode,
+      power, current,
+      comment,
+      restTagged: /overnight|morning|after|rest|idle|hour|\b\d+\s*h\b/i.test(comment),
+    });
+  }
+
+  if (rows.length < 6) throw new Error("Need at least 6 valid numeric rows.");
+  return {rows, mode, header};
+}
+
+// Gaussian elimination with partial pivoting.
+function solveLinear(A, b) {
+  const n = A.length;
+  const M = A.map((row,i)=>[...row,b[i]]);
+  for (let col=0; col<n; col++) {
+    let pivot = col;
+    for (let r=col+1; r<n; r++) {
+      if (Math.abs(M[r][col]) > Math.abs(M[pivot][col])) pivot = r;
+    }
+    if (Math.abs(M[pivot][col]) < 1e-12) throw new Error("Singular regression matrix.");
+    [M[col],M[pivot]] = [M[pivot],M[col]];
+    const d = M[col][col];
+    for (let j=col; j<=n; j++) M[col][j] /= d;
+    for (let r=0; r<n; r++) {
+      if (r===col) continue;
+      const f = M[r][col];
+      if (f===0) continue;
+      for (let j=col; j<=n; j++) M[r][j] -= f*M[col][j];
+    }
+  }
+  return M.map(row=>row[n]);
+}
+
+function weightedLeastSquares(X, y, w) {
+  const p = X[0].length;
+  const xtwx = Array.from({length:p},()=>Array(p).fill(0));
+  const xtwy = Array(p).fill(0);
+  for (let i=0;i<X.length;i++) {
+    const wi = w[i];
+    for (let a=0;a<p;a++) {
+      xtwy[a] += wi*X[i][a]*y[i];
+      for (let b=0;b<p;b++) xtwx[a][b] += wi*X[i][a]*X[i][b];
+    }
+  }
+  return solveLinear(xtwx, xtwy);
+}
+
+function dot(a,b) { let s=0; for(let i=0;i<a.length;i++) s+=a[i]*b[i]; return s; }
+
+function robustFit(rows, degree) {
+  const minSoc = Math.min(...rows.map(r=>r.soc));
+  const maxSoc = Math.max(...rows.map(r=>r.soc));
+  const center = (minSoc+maxSoc)/2;
+  const halfRange = Math.max((maxSoc-minSoc)/2, 1);
+  const features = (r) => {
+    const x=(r.soc-center)/halfRange;
+    const f=[1];
+    for(let d=1;d<=degree;d++) f.push(x**d);
+    f.push(r.current);
+    return f;
+  };
+  const X=rows.map(features), y=rows.map(r=>r.voltage);
+  let w=Array(rows.length).fill(1), beta=weightedLeastSquares(X,y,w);
+
+  for(let iter=0;iter<40;iter++) {
+    const residuals=y.map((v,i)=>v-dot(X[i],beta));
+    const med=median(residuals);
+    const mad=median(residuals.map(r=>Math.abs(r-med)));
+    const scale=Math.max(1.4826*mad, 1e-6);
+    const k=1.345*scale;
+    const newW=residuals.map(r=>Math.abs(r)<=k ? 1 : k/Math.abs(r));
+    const newBeta=weightedLeastSquares(X,y,newW);
+    const delta=Math.max(...newBeta.map((v,i)=>Math.abs(v-beta[i])));
+    beta=newBeta; w=newW;
+    if(delta<1e-10) break;
+  }
+
+  const predict=(soc,current=0)=>{
+    const x=(soc-center)/halfRange;
+    const f=[1];
+    for(let d=1;d<=degree;d++) f.push(x**d);
+    f.push(current);
+    return dot(f,beta);
+  };
+  const preds=rows.map(r=>predict(r.soc,r.current));
+  const residuals=rows.map((r,i)=>r.voltage-preds[i]);
+  const rmse=Math.sqrt(mean(residuals.map(x=>x*x)));
+  const mae=mean(residuals.map(Math.abs));
+  const yMean=mean(y);
+  const sse=sum(residuals.map(x=>x*x));
+  const sst=sum(y.map(v=>(v-yMean)**2));
+  const r2=sst>0 ? 1-sse/sst : NaN;
+  return {
+    beta, degree, center, halfRange, minSoc, maxSoc,
+    predict, resistance:-beta[beta.length-1],
+    rmse, mae, r2, residuals, preds
+  };
+}
+
+function localFits(rows) {
+  const groups=new Map();
+  for(const r of rows) {
+    if(!groups.has(r.soc)) groups.set(r.soc,[]);
+    groups.get(r.soc).push(r);
+  }
+  const out=[];
+  for(const [soc,g] of groups.entries()) {
+    const uniqueI=new Set(g.map(r=>r.current.toFixed(7)));
+    if(g.length<2 || uniqueI.size<2) continue;
+    const xs=g.map(r=>r.current), ys=g.map(r=>r.voltage);
+    const xm=mean(xs), ym=mean(ys);
+    const den=sum(xs.map(x=>(x-xm)**2));
+    if(den<=1e-12) continue;
+    const b=sum(xs.map((x,i)=>(x-xm)*(ys[i]-ym)))/den;
+    const a=ym-b*xm;
+    const pred=xs.map(x=>a+b*x);
+    const sse=sum(ys.map((y,i)=>(y-pred[i])**2));
+    const sst=sum(ys.map(y=>(y-ym)**2));
+    out.push({
+      soc, n:g.length, v0:a, resistance:-b,
+      r2:sst>0 ? 1-sse/sst : 1,
+      hasZero:g.some(r=>Math.abs(r.current)<1e-9)
+    });
+  }
+  return out.sort((a,b)=>a.soc-b.soc);
+}
+
+function forecastFunctions(model,cfg) {
+  const boundarySoc=model.minSoc;
+  const boundaryV=model.predict(boundarySoc,0);
+  const emptyV=Math.min(cfg.forecastEmptyV,boundaryV-0.05);
+  const rMeasured=Math.max(model.resistance,0.001);
+
+  const v0=(soc)=>{
+    if(soc>=boundarySoc) return model.predict(soc,0);
+    const t=clamp((boundarySoc-soc)/Math.max(boundarySoc,1),0,1);
+    return boundaryV-(boundaryV-emptyV)*(t**cfg.forecastExponent);
+  };
+  const resistance=(soc)=>{
+    if(soc>=boundarySoc) return rMeasured;
+    const t=clamp((boundarySoc-soc)/Math.max(boundarySoc,1),0,1);
+    return rMeasured*(1+(cfg.emptyRMultiplier-1)*t*t);
+  };
+  const terminalAtPower=(soc,power)=>{
+    const v=v0(soc), r=resistance(soc);
+    if(power<=0) return v;
+    const disc=v*v-4*r*power;
+    return disc>=0 ? (v+Math.sqrt(disc))/2 : NaN;
+  };
+  return {boundarySoc,boundaryV,emptyV,rMeasured,v0,resistance,terminalAtPower};
+}
+
+function svgElement(tag,attrs={},text="") {
+  const a=Object.entries(attrs).map(([k,v])=>`${k}="${String(v).replace(/"/g,"&quot;")}"`).join(" ");
+  return `<${tag}${a?" "+a:""}>${text}</${tag}>`;
+}
+function palette(t) {
+  t=clamp(t,0,1);
+  const stops=[[34,94,168],[65,182,196],[253,174,97],[215,48,39]];
+  const p=t*(stops.length-1), i=Math.min(stops.length-2,Math.floor(p)), f=p-i;
+  const c=stops[i].map((v,j)=>Math.round(v*(1-f)+stops[i+1][j]*f));
+  return `rgb(${c.join(",")})`;
+}
+function chart(containerId, cfg) {
+  const W=1000,H=430,m={l:70,r:25,t:34,b:55};
+  const iw=W-m.l-m.r, ih=H-m.t-m.b;
+  const xScale=x=>m.l+(x-cfg.xMin)/(cfg.xMax-cfg.xMin)*iw;
+  const yScale=y=>m.t+(cfg.yMax-y)/(cfg.yMax-cfg.yMin)*ih;
+  let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${escapeHtml(cfg.title)}">`;
+  s+=`<rect width="${W}" height="${H}" fill="transparent"/>`;
+  s+=`<style>
+    .t{font:12px system-ui,sans-serif;fill:currentColor}
+    .small{font:11px system-ui,sans-serif;fill:currentColor}
+    .title{font:bold 15px system-ui,sans-serif;fill:currentColor}
+    .grid{stroke:currentColor;stroke-opacity:.13;stroke-width:1}
+    .axis{stroke:currentColor;stroke-opacity:.55;stroke-width:1}
+  </style>`;
+  s+=svgElement("text",{x:m.l,y:20,class:"title"},escapeHtml(cfg.title));
+
+  for(let i=0;i<=5;i++) {
+    const xv=cfg.xMin+(cfg.xMax-cfg.xMin)*i/5, px=xScale(xv);
+    s+=`<line x1="${px}" y1="${m.t}" x2="${px}" y2="${m.t+ih}" class="grid"/>`;
+    s+=svgElement("text",{x:px,y:m.t+ih+20,"text-anchor":"middle",class:"small"},fmt(xv,cfg.xDigits??0));
+  }
+  for(let i=0;i<=5;i++) {
+    const yv=cfg.yMin+(cfg.yMax-cfg.yMin)*i/5, py=yScale(yv);
+    s+=`<line x1="${m.l}" y1="${py}" x2="${m.l+iw}" y2="${py}" class="grid"/>`;
+    s+=svgElement("text",{x:m.l-8,y:py+4,"text-anchor":"end",class:"small"},fmt(yv,cfg.yDigits??1));
+  }
+  s+=`<line x1="${m.l}" y1="${m.t+ih}" x2="${m.l+iw}" y2="${m.t+ih}" class="axis"/>`;
+  s+=`<line x1="${m.l}" y1="${m.t}" x2="${m.l}" y2="${m.t+ih}" class="axis"/>`;
+  s+=svgElement("text",{x:m.l+iw/2,y:H-10,"text-anchor":"middle",class:"t"},escapeHtml(cfg.xLabel));
+  s+=svgElement("text",{x:17,y:m.t+ih/2,transform:`rotate(-90 17 ${m.t+ih/2})`,"text-anchor":"middle",class:"t"},escapeHtml(cfg.yLabel));
+
+  const api={W,H,m,iw,ih,xScale,yScale};
+  s+=cfg.draw(api);
+  s+="</svg>";
+  $(containerId).innerHTML=s;
+}
+
+function polyline(points, api, attrs="") {
+  const p=points.filter(([x,y])=>finite(x)&&finite(y)).map(([x,y])=>`${api.xScale(x)},${api.yScale(y)}`).join(" ");
+  return `<polyline points="${p}" fill="none" ${attrs}/>`;
+}
+
+function renderRaw(rows) {
+  const minV=Math.min(...rows.map(r=>r.voltage))-0.4;
+  const maxV=Math.max(...rows.map(r=>r.voltage))+0.4;
+  const minSoc=Math.max(0,Math.min(...rows.map(r=>r.soc))-3);
+  const maxSoc=Math.min(100,Math.max(...rows.map(r=>r.soc))+3);
+  const maxLoad=Math.max(...rows.map(r=>Math.abs(r.third)),1);
+  chart("chartRaw",{
+    title:"Terminal voltage vs bike-reported SoC",
+    xMin:minSoc,xMax:maxSoc,yMin:minV,yMax:maxV,xLabel:"Bike-reported SoC (%)",yLabel:"Terminal voltage (V)",
+    draw(api){
+      let s="";
+      for(const r of rows) {
+        const c=palette(Math.abs(r.third)/maxLoad);
+        const radius=r.restTagged?6.5:4.2;
+        s+=`<circle cx="${api.xScale(r.soc)}" cy="${api.yScale(r.voltage)}" r="${radius}" fill="${c}" stroke="currentColor" stroke-width=".55">`+
+           `<title>SoC ${r.soc}%, V ${r.voltage} V, third ${r.third}, I ${fmt(r.current,2)} A${r.comment?`, ${escapeHtml(r.comment)}`:""}</title></circle>`;
+        if(r.restTagged) s+=`<circle cx="${api.xScale(r.soc)}" cy="${api.yScale(r.voltage)}" r="9" fill="none" stroke="${getComputedStyle(document.documentElement).getPropertyValue('--accent2').trim()||'#2a7a4b'}" stroke-width="2"/>`;
+      }
+      return s;
+    }
+  });
+}
+
+function renderResistance(local,model,forecast) {
+  const valid=local.filter(x=>finite(x.resistance)&&x.resistance>0&&x.resistance<2);
+  const maxR=Math.max(model.resistance*1.8,...valid.map(x=>x.resistance),forecast.resistance(0))*1000;
+  chart("chartResistance",{
+    title:"Apparent pack resistance from exact-SoC sweeps",
+    xMin:0,xMax:100,yMin:0,yMax:Math.max(500,maxR*1.12),xLabel:"Bike-reported SoC (%)",yLabel:"Apparent resistance (mΩ)",
+    draw(api){
+      let s="";
+      const lineMeasured=[[model.minSoc,model.resistance*1000],[100,model.resistance*1000]];
+      s+=polyline(lineMeasured,api,`stroke="#2a7a4b" stroke-width="3"`);
+      const guess=[];
+      for(let soc=0;soc<=model.minSoc;soc+=1) guess.push([soc,forecast.resistance(soc)*1000]);
+      s+=polyline(guess,api,`stroke="#b33939" stroke-width="2.5" stroke-dasharray="8 6"`);
+      for(const x of valid) {
+        const r=x.n>=3?6:4;
+        s+=`<circle cx="${api.xScale(x.soc)}" cy="${api.yScale(x.resistance*1000)}" r="${r}" fill="${x.n>=3?'#155fa0':'#72b7f2'}" stroke="currentColor" stroke-width=".55"><title>${x.soc}%: ${fmt(x.resistance*1000,0)} mΩ, n=${x.n}, R²=${fmt(x.r2,3)}</title></circle>`;
+      }
+      s+=svgElement("text",{x:api.xScale(8),y:api.yScale(forecast.resistance(8)*1000)-9,class:"small",fill:"#b33939"},"GUESS");
+      return s;
+    }
+  });
+}
+
+function renderV0(rows,model,forecast) {
+  const zero=rows.filter(r=>Math.abs(r.current)<1e-9);
+  const allV=[...zero.map(r=>r.voltage)];
+  for(let s=0;s<=100;s+=2) allV.push(forecast.v0(s));
+  const yMin=Math.floor((Math.min(...allV)-0.5)*2)/2;
+  const yMax=Math.ceil((Math.max(...allV)+0.5)*2)/2;
+  chart("chartV0",{
+    title:"Zero-current model, quasi-rest readings, and lower-SoC extrapolation",
+    xMin:0,xMax:100,yMin:yMin,yMax:yMax,xLabel:"Bike-reported SoC (%)",yLabel:"Voltage (V)",
+    draw(api){
+      let s="";
+      const measured=[],guess=[];
+      for(let soc=model.minSoc;soc<=100;soc+=0.5) measured.push([soc,model.predict(soc,0)]);
+      for(let soc=0;soc<=model.minSoc;soc+=0.5) guess.push([soc,forecast.v0(soc)]);
+      s+=polyline(measured,api,`stroke="currentColor" stroke-width="3"`);
+      s+=polyline(guess,api,`stroke="#b33939" stroke-width="2.5" stroke-dasharray="8 6"`);
+      for(const r of zero) {
+        s+=`<circle cx="${api.xScale(r.soc)}" cy="${api.yScale(r.voltage)}" r="${r.restTagged?7:4.5}" fill="${r.restTagged?'#2a7a4b':'#f1a340'}" stroke="currentColor" stroke-width=".55"><title>${r.soc}% ${r.voltage} V${r.comment?`: ${escapeHtml(r.comment)}`:""}</title></circle>`;
+      }
+      s+=svgElement("text",{x:api.xScale(model.minSoc/2),y:api.yScale(yMax-0.7),"text-anchor":"middle",class:"small",fill:"#b33939"},"DASHED = GUESS");
+      return s;
+    }
+  });
+}
+
+function renderForecast(model,forecast,cfg) {
+  const loads=[0,25,50,75,100], colors=["#111827","#2c7fb8","#41b6c4","#f1a340","#d73027"];
+  const all=[];
+  for(const lp of loads) for(let soc=0;soc<=100;soc++) all.push(forecast.terminalAtPower(soc,cfg.ratedPower*lp/100));
+  const finiteV=all.filter(finite);
+  const yMin=Math.min(cfg.cutoffVoltage-2,Math.floor(Math.min(...finiteV)-1));
+  const yMax=Math.ceil(Math.max(...finiteV)+0.5);
+  chart("chartForecast",{
+    title:"Predicted terminal voltage at fixed fractions of rated power",
+    xMin:0,xMax:100,yMin:yMin,yMax:yMax,xLabel:"Bike-reported SoC (%)",yLabel:"Predicted terminal voltage (V)",
+    draw(api){
+      let s="";
+      loads.forEach((lp,idx)=>{
+        const measured=[],guess=[];
+        for(let soc=model.minSoc;soc<=100;soc+=0.5) measured.push([soc,forecast.terminalAtPower(soc,cfg.ratedPower*lp/100)]);
+        for(let soc=0;soc<=model.minSoc;soc+=0.5) guess.push([soc,forecast.terminalAtPower(soc,cfg.ratedPower*lp/100)]);
+        s+=polyline(measured,api,`stroke="${colors[idx]}" stroke-width="2.5"`);
+        s+=polyline(guess,api,`stroke="${colors[idx]}" stroke-width="2" stroke-dasharray="8 6"`);
+        const lx=95,ly=forecast.terminalAtPower(lx,cfg.ratedPower*lp/100);
+        if(finite(ly)) s+=svgElement("text",{x:api.xScale(lx),y:api.yScale(ly)-4,"text-anchor":"end",class:"small",fill:colors[idx]},`${lp}%`);
+      });
+      if(cfg.cutoffVoltage>yMin&&cfg.cutoffVoltage<yMax) {
+        const yy=api.yScale(cfg.cutoffVoltage);
+        s+=`<line x1="${api.m.l}" y1="${yy}" x2="${api.m.l+api.iw}" y2="${yy}" stroke="#888" stroke-width="1.4" stroke-dasharray="3 4"/>`;
+        s+=svgElement("text",{x:api.m.l+5,y:yy-5,class:"small"},"reference low-voltage line");
+      }
+      s+=svgElement("text",{x:api.xScale(model.minSoc/2),y:api.yScale(yMax-1),"text-anchor":"middle",class:"small",fill:"#b33939"},"GUESS BELOW MEASURED RANGE");
+      return s;
+    }
+  });
+}
+
+function renderResiduals(rows,model) {
+  const residuals=rows.map(r=>r.voltage-model.predict(r.soc,r.current));
+  const lim=Math.max(0.25,quantile(residuals.map(Math.abs),0.98)*1.25);
+  const maxThird=Math.max(...rows.map(r=>Math.abs(r.third)),1);
+  chart("chartResiduals",{
+    title:`Model residuals — RMSE ${fmt(model.rmse,3)} V, MAE ${fmt(model.mae,3)} V`,
+    xMin:model.minSoc,xMax:model.maxSoc,yMin:-lim,yMax:lim,xLabel:"Bike-reported SoC (%)",yLabel:"Measured - modeled voltage (V)",
+    draw(api){
+      let s="";
+      const y0=api.yScale(0);
+      s+=`<line x1="${api.m.l}" y1="${y0}" x2="${api.m.l+api.iw}" y2="${y0}" stroke="currentColor" stroke-width="1.4"/>`;
+      rows.forEach((r,i)=>{
+        const c=palette(Math.abs(r.third)/maxThird);
+        s+=`<circle cx="${api.xScale(r.soc)}" cy="${api.yScale(residuals[i])}" r="4" fill="${c}" stroke="currentColor" stroke-width=".45"><title>${r.soc}% residual ${fmt(residuals[i],3)} V</title></circle>`;
+      });
+      return s;
+    }
+  });
+}
+
+function renderLocalTable(local) {
+  const rows=local.filter(x=>finite(x.resistance)).sort((a,b)=>b.soc-a.soc);
+  let html='<h3>Exact-SoC regression table</h3><div class="tablewrap"><table><thead><tr><th>SoC</th><th>n</th><th>V₀ fit</th><th>R</th><th>R²</th><th>zero-load?</th></tr></thead><tbody>';
+  for(const x of rows) html+=`<tr><td>${fmt(x.soc,0)}%</td><td>${x.n}</td><td>${fmt(x.v0,3)} V</td><td>${fmt(x.resistance*1000,0)} mΩ</td><td>${fmt(x.r2,4)}</td><td>${x.hasZero?"yes":"no"}</td></tr>`;
+  html+='</tbody></table></div>';
+  $("localTable").innerHTML=html;
+}
+
+function renderForecastTable(model,forecast,cfg) {
+  const steps=[];
+  for(let soc=Math.floor(model.minSoc/5)*5;soc>=0;soc-=5) steps.push(soc);
+  if(steps[steps.length-1]!==0) steps.push(0);
+  let html='<h3>Below-range forecast table</h3><div class="tablewrap"><table><thead><tr><th>SoC</th><th>V₀</th><th>R</th><th>V @25%</th><th>V @50%</th><th>V @75%</th><th>V @100%</th><th>Status</th></tr></thead><tbody>';
+  for(const soc of steps) {
+    const vals=[25,50,75,100].map(lp=>forecast.terminalAtPower(soc,cfg.ratedPower*lp/100));
+    html+=`<tr><td>${soc}%</td><td>${fmt(forecast.v0(soc),2)}</td><td>${fmt(forecast.resistance(soc)*1000,0)} mΩ</td>${vals.map(v=>`<td>${fmt(v,2)}</td>`).join("")}<td><span class="badge guess">GUESS</span></td></tr>`;
+  }
+  html+='</tbody></table></div>';
+  $("forecastTable").innerHTML=html;
+}
+
+function makeProcessedCsv(rows) {
+  const q=(v)=>`"${String(v??"").replace(/"/g,'""')}"`;
+  const head=["SoC","V","input_third_column","mode","power_W","current_A","rest_tagged","comment"];
+  const lines=[head.join(",")];
+  for(const r of rows) lines.push([
+    r.soc,r.voltage,r.third,r.loadMode,fmt(r.power,6),fmt(r.current,6),r.restTagged?"true":"false",q(r.comment)
+  ].join(","));
+  return lines.join("\n");
+}
+function downloadText(filename,text,type="text/plain") {
+  const blob=new Blob([text],{type});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a"); a.href=url; a.download=filename; a.click();
+  setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function downloadSvg(containerId) {
+  const svg=$(containerId).querySelector("svg");
+  if(!svg) return;
+  downloadText(`${containerId}.svg`,new XMLSerializer().serializeToString(svg),"image/svg+xml");
+}
+
+let LAST=null;
+
+function analyze() {
+  $("errorBox").hidden=true;
+  try {
+    const cfg=settings();
+    const parsed=parseData($("dataInput").value,cfg);
+    const rows=parsed.rows;
+    const fitRows=cfg.exclude100 ? rows.filter(r=>r.soc<100) : rows.slice();
+    if(fitRows.length<6) throw new Error("Too few rows remain for regression after filtering.");
+
+    const model=robustFit(fitRows,cfg.polyDegree);
+    const local=localFits(rows);
+    const forecast=forecastFunctions(model,cfg);
+    const hq=local.filter(x=>x.n>=3 && (!cfg.exclude100 || x.soc<100) && x.resistance>0 && x.resistance<2);
+    const hqR=hq.map(x=>x.resistance);
+    const hqMedian=median(hqR), hqQ1=quantile(hqR,.25), hqQ3=quantile(hqR,.75);
+
+    const efc=(finite(cfg.distanceKm)&&finite(cfg.whPerKm)&&cfg.capacityWh>0)
+      ? cfg.distanceKm*cfg.whPerKm/cfg.capacityWh : NaN;
+    const capacitySoh=(finite(cfg.measuredWh)&&cfg.capacityWh>0)
+      ? 100*cfg.measuredWh/cfg.capacityWh : NaN;
+
+    const zero=rows.filter(r=>Math.abs(r.current)<1e-9);
+    const rest=zero.filter(r=>r.restTagged);
+    const minSoc=Math.min(...rows.map(r=>r.soc)), maxSoc=Math.max(...rows.map(r=>r.soc));
+
+    $("cards").innerHTML=[
+      ["Points",`${rows.length}`],
+      ["Measured SoC",`${fmt(minSoc,0)}–${fmt(maxSoc,0)}%`],
+      ["Robust apparent R",`${fmt(model.resistance*1000,0)} mΩ`],
+      ["Model RMSE",`${fmt(model.rmse,3)} V`],
+      ["Model R²",`${fmt(model.r2,4)}`],
+      ["3+ point sweep median",finite(hqMedian)?`${fmt(hqMedian*1000,0)} mΩ`:"n/a"],
+      ["Rest-tagged zero-load",`${rest.length}`],
+      ["Implied EFC",finite(efc)?`${fmt(efc,0)}`:"n/a"],
+      ["Capacity SoH",finite(capacitySoh)?`${fmt(capacitySoh,1)}%`:"not measured"],
+      ["Input interpretation",parsed.mode]
+    ].map(([k,v])=>`<div class="card"><div class="muted">${escapeHtml(k)}</div><div class="value">${escapeHtml(v)}</div></div>`).join("");
+
+    let interpret=`<div class="callout good"><strong>Normal-operation dynamic resistance:</strong> robust whole-dataset estimate <strong>${fmt(model.resistance*1000,0)} mΩ</strong>.`;
+    if(finite(hqMedian)) interpret+=` Higher-quality 3+ point same-SoC sweeps have median <strong>${fmt(hqMedian*1000,0)} mΩ</strong> (IQR ${fmt(hqQ1*1000,0)}–${fmt(hqQ3*1000,0)} mΩ).`;
+    interpret+=`</div>`;
+    interpret+=`<div class="callout"><strong>SoC accuracy:</strong> this dataset can test internal consistency of voltage/load behavior, but cannot establish absolute true SoC without an independent energy/coulomb measurement or a validated rested-OCV reference.</div>`;
+    if(!finite(capacitySoh)) interpret+=`<div class="callout warning"><strong>Capacity SoH is not measured.</strong> Enter a measured full usable-energy value in Wh to compute it directly.</div>`;
+    else interpret+=`<div class="callout good"><strong>Measured-energy capacity SoH:</strong> ${fmt(capacitySoh,1)}% of nominal ${fmt(cfg.capacityWh,0)} Wh.</div>`;
+    if(finite(efc)) interpret+=`<div class="callout"><strong>Equivalent full cycles from distance:</strong> ${fmt(efc,0)} EFC from ${fmt(cfg.distanceKm,0)} km × ${fmt(cfg.whPerKm,2)} Wh/km ÷ ${fmt(cfg.capacityWh,0)} Wh.${finite(cfg.knownCycles)?` Reported/known value: ${fmt(cfg.knownCycles,0)}.`:""}</div>`;
+    $("interpretation").innerHTML=interpret;
+
+    $("parseInfo").innerHTML=`Parsed <strong>${rows.length}</strong> rows; interpreted third column as <strong>${escapeHtml(parsed.mode)}</strong>. Model fit uses <strong>${fitRows.length}</strong> rows${cfg.exclude100?" (fresh-charge 100% excluded)":""}.`;
+    $("parseInfo").hidden=false;
+
+    renderRaw(rows);
+    renderResistance(local,model,forecast);
+    renderV0(rows,model,forecast);
+    renderForecast(model,forecast,cfg);
+    renderResiduals(fitRows,model);
+    renderLocalTable(local);
+    renderForecastTable(model,forecast,cfg);
+
+    const validationBits=[
+      `<div class="kv"><dt>Huber IRLS model</dt><dd>degree ${model.degree}; ${fitRows.length} rows</dd>`,
+      `<dt>Resistance coefficient</dt><dd>${fmt(model.resistance,6)} Ω</dd>`,
+      `<dt>RMSE / MAE</dt><dd>${fmt(model.rmse,4)} V / ${fmt(model.mae,4)} V</dd>`,
+      `<dt>R²</dt><dd>${fmt(model.r2,6)}</dd>`,
+      `<dt>Measured model domain</dt><dd>${fmt(model.minSoc,1)}–${fmt(model.maxSoc,1)}% displayed SoC</dd>`,
+      `<dt>Forecast below</dt><dd>${fmt(model.minSoc,1)}% is GUESS</dd></div>`
+    ];
+    $("validation").innerHTML=`<h3>Numerical validation summary</h3>${validationBits.join("")}`;
+
+    LAST={
+      cfg,parsed,rows,model,local,forecast,
+      summary:{
+        points:rows.length,fitRows:fitRows.length,minSoc,maxSoc,
+        apparentResistanceOhm:model.resistance,
+        rmseV:model.rmse,maeV:model.mae,rSquared:model.r2,
+        highQualitySweepMedianOhm:hqMedian,
+        highQualitySweepIqrOhm:[hqQ1,hqQ3],
+        impliedEfc:efc,
+        capacitySohPercent:capacitySoh
+      }
+    };
+  } catch(e) {
+    console.error(e);
+    $("errorBox").textContent=`Analysis error: ${e.message}`;
+    $("errorBox").hidden=false;
+  }
+}
+
+$("analyzeBtn").addEventListener("click",analyze);
+$("exampleBtn").addEventListener("click",()=>{$("dataInput").value=EXAMPLE_DATA; analyze();});
+$("clearBtn").addEventListener("click",()=>{$("dataInput").value="";});
+$("downloadCsvBtn").addEventListener("click",()=>{
+  if(!LAST) analyze();
+  if(LAST) downloadText("ebike_processed_data.csv",makeProcessedCsv(LAST.rows),"text/csv");
+});
+$("downloadJsonBtn").addEventListener("click",()=>{
+  if(!LAST) analyze();
+  if(!LAST) return;
+  const safe={
+    generatedAt:new Date().toISOString(),
+    license:"EUPL-1.2",
+    settings:LAST.cfg,
+    summary:LAST.summary,
+    localFits:LAST.local,
+    rows:LAST.rows,
+    formulas:{
+      model:"V_terminal = V0(SoC) - R*I",
+      percentPower:"P = ratedPower*load/100; I=P/V",
+      constantPowerVoltage:"V=(V0+sqrt(V0^2-4RP))/2",
+      efc:"distance_km*Wh_per_km/nominal_Wh",
+      capacitySoh:"measured_usable_Wh/nominal_Wh*100"
+    }
+  };
+  downloadText("ebike_analysis.json",JSON.stringify(safe,null,2),"application/json");
+});
+document.querySelectorAll("[data-svg]").forEach(btn=>btn.addEventListener("click",()=>downloadSvg(btn.dataset.svg)));
+
+$("dataInput").value=EXAMPLE_DATA;
+analyze();
+</script>
+</body>
+</html>
